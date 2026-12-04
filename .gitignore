@@ -1,0 +1,19 @@
+# Python 运行缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# pytest / 覆盖率
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 本地编辑器与系统文件（各人环境不同，不进仓库）
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 环境变量与密钥（本项目没有，留着防以后手滑）
+.env
+*.env

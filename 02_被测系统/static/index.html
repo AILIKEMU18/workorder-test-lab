@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设备巡检工单系统</title>
+<style>
+  body { font-family: "Microsoft YaHei", Arial, sans-serif; margin: 30px; color: #222; background: #fafafa; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; margin-top: 24px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+  input, select, button { font-size: 14px; padding: 6px 8px; margin: 4px 6px 4px 0; }
+  input { width: 180px; } button { cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 13px; }
+  th, td { border: 1px solid #ddd; padding: 7px 9px; text-align: left; }
+  th { background: #f0f0f0; }
+  #msg { margin: 12px 0; padding: 10px; border-radius: 4px; min-height: 20px; }
+  .ok { background: #e8f5e9; color: #1b5e20; }
+  .err { background: #ffebee; color: #b71c1c; }
+  .tag { font-size: 12px; padding: 2px 6px; border-radius: 3px; background: #eee; }
+</style>
+</head>
+<body>
+<h1>设备巡检工单系统 <span class="tag">测试环境 v1.0</span></h1>
+
+<div class="card" id="login-panel">
+  <h2>登录</h2>
+  <input id="username" placeholder="用户名" value="engineer">
+  <input id="password" type="password" placeholder="密码" value="eng123">
+  <button id="login-btn">登录</button>
+  <div style="font-size:12px;color:#666">演示账号：engineer / eng123（工程师）、admin / admin123（管理员）</div>
+</div>
+
+<div class="card" id="main-panel" hidden>
+  <div id="user-info" style="font-weight:bold"></div>
+
+  <h2>新建工单</h2>
+  <input id="new-device" placeholder="设备编号 DEV-1009" value="DEV-1009">
+  <input id="new-title" placeholder="工单标题" value="新提交的巡检工单">
+  <select id="new-priority">
+    <option value="low">low</option><option value="mid">mid</option><option value="high">high</option>
+  </select>
+  <input id="new-desc" placeholder="问题描述">
+  <button id="create-btn">提交</button>
+
+  <h2>工单列表</h2>
+  <input id="search-input" placeholder="搜索标题 / 设备编号">
+  <button id="search-btn">搜索</button>
+  <button id="refresh-btn">刷新</button>
+  <table id="order-table">
+    <thead><tr><th>ID</th><th>设备编号</th><th>标题</th><th>优先级</th><th>状态</th><th>创建人</th><th>操作</th></tr></thead>
+    <tbody id="order-tbody"></tbody>
+  </table>
+  <div id="page-info" style="margin-top:8px;font-size:13px;color:#555"></div>
+</div>
+
+<div id="msg"></div>
+
+<script>
+let token = "";
+
+function showMsg(text, isError) {
+  const el = document.getElementById("msg");
+  el.textContent = text;
+  el.className = isError ? "err" : "ok";
+}
+
+async function api(path, options) {
+  options = options || {};
+  options.headers = options.headers || {};
+  if (options.body) options.headers["Content-Type"] = "application/json";
+  if (token) options.headers["Authorization"] = "Bearer " + token;
+  const resp = await fetch(path, options);
+  return resp.json();
+}
+
+document.getElementById("login-btn").onclick = async function () {
+  const body = {
+    username: document.getElementById("username").value,
+    password: document.getElementById("password").value
+  };
+  const r = await api("/api/login", { method: "POST", body: JSON.stringify(body) });
+  if (r.code === 200) {
+    token = r.data.token;
+    document.getElementById("login-panel").hidden = true;
+    document.getElementById("main-panel").hidden = false;
+    document.getElementById("user-info").textContent =
+      "当前登录：" + r.data.name + "（" + r.data.role + "）";
+    showMsg("登录成功", false);
+    await loadOrders();
+  } else {
+    showMsg("登录失败：" + r.msg, true);
+  }
+};
+
+async function loadOrders(keepMsg) {
+  const keyword = document.getElementById("search-input").value.trim();
+  const r = await api("/api/orders?keyword=" + encodeURIComponent(keyword) + "&size=50");
+  if (r.code !== 200) { showMsg("查询失败：" + r.msg, true); return; }
+  const tbody = document.getElementById("order-tbody");
+  tbody.innerHTML = "";
+  r.data.list.forEach(function (o) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + o.id + "</td><td>" + o.device_no + "</td><td>" + o.title +
+      "</td><td>" + o.priority + "</td><td>" + o.status + "</td><td>" + o.created_by +
+      "</td><td><button data-id='" + o.id + "' class='del-btn'>删除</button></td>";
+    tbody.appendChild(tr);
+  });
+  document.querySelectorAll(".del-btn").forEach(function (btn) {
+    btn.onclick = async function () {
+      const r2 = await api("/api/orders/" + btn.dataset.id, { method: "DELETE" });
+      await loadOrders(true);
+      showMsg(r2.code === 200 ? "删除成功" : "删除失败：" + r2.msg, r2.code !== 200);
+    };
+  });
+  document.getElementById("page-info").textContent =
+    "共 " + r.data.total + " 条，第 " + r.data.page + "/" + r.data.pages + " 页";
+  if (keepMsg !== true) {
+    showMsg("列表加载完成，共 " + r.data.total + " 条", false);
+  }
+}
+
+document.getElementById("create-btn").onclick = async function () {
+  const body = {
+    device_no: document.getElementById("new-device").value,
+    title: document.getElementById("new-title").value,
+    priority: document.getElementById("new-priority").value,
+    description: document.getElementById("new-desc").value
+  };
+  const r = await api("/api/orders", { method: "POST", body: JSON.stringify(body) });
+  await loadOrders(true);
+  showMsg(r.code === 201 ? "创建成功，工单号 " + r.data.id : "创建失败：" + r.msg, r.code !== 201);
+};
+
+document.getElementById("search-btn").onclick = function () { loadOrders(); };
+document.getElementById("refresh-btn").onclick = function () { loadOrders(); };
+</script>
+</body>
+</html>

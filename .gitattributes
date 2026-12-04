@@ -1,0 +1,2 @@
+# 生成的报告与静态页面不计入语言统计（用通配符，避免中文目录匹配问题）
+*.html linguist-generated=true linguist-documentation=true linguist-vendored=true

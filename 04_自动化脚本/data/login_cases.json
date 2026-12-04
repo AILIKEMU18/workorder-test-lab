@@ -1,0 +1,8 @@
+[
+  {"username": "engineer", "password": "eng123",   "expected": 200, "case": "正确账号密码"},
+  {"username": "",          "password": "eng123",   "expected": 400, "case": "用户名为空"},
+  {"username": "engineer", "password": "",         "expected": 400, "case": "密码为空"},
+  {"username": "engineer", "password": "wrong123", "expected": 401, "case": "密码错误"},
+  {"username": "nobody",   "password": "anything", "expected": 401, "case": "账号不存在"},
+  {"username": "ADMIN",    "password": "admin123", "expected": 401, "case": "用户名大小写敏感"}
+]
